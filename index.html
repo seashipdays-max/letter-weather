@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Letter Weather: a word search where the weather fights back</title>
+<meta name="description" content="Find the words before the storm does. A free word search across seven stormy worlds, with a new puzzle every day.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Letter Weather">
+<meta property="og:description" content="Find the words before the storm does. Seven stormy worlds and a new puzzle every day.">
+<meta property="og:url" content="https://purple-rice-5e2f.f5tapeteam.workers.dev/">
+<meta property="og:image" content="https://purple-rice-5e2f.f5tapeteam.workers.dev/share-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#140f1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Letter Weather">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preload" href="fonts/dela-gothic-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<main class="screen" id="map">
+  <div class="title">
+    <h1 aria-label="Letter Weather"><span class="lw-mark" aria-hidden="true"><b class="lw-l">L</b><span class="lw-word">etter</span></span><span class="lw-word lw-w2" aria-hidden="true">Weather</span><span class="tag">Find the words before the storm does</span></h1>
+    <button class="glass ib sndbtn" id="sndM" aria-label="Sound on or off"></button>
+    <button class="glass ib" id="help" aria-label="How to play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.5-1.5 1.2-1.5 2.3"/><circle cx="12" cy="18" r=".8" fill="currentColor"/></svg></button>
+  </div>
+  <div style="display:flex;gap:8px">
+    <div class="glass total" id="rankCard" role="button" tabindex="0" aria-label="Your stats and ranks" style="flex:1;text-align:left;cursor:pointer"><span class="lbl" style="display:flex;justify-content:space-between"><span>Your rank</span><span>Stats ›</span></span><span class="big" id="rankName">Drizzle</span><div style="height:8px;border-radius:4px;background:rgba(0,0,0,.12);margin-top:6px;overflow:hidden"><i id="rankBar" style="display:block;height:100%;width:0;background:var(--pink);border-radius:4px"></i></div><span class="lbl" id="rankNext" style="margin-top:4px">0 points</span></div>
+    <div class="glass total" style="text-align:left"><span class="lbl">Suns <span class="sun"></span></span><span class="big" id="totalStars">0 / 105</span><span class="lbl" style="margin-top:4px;font-size:12px">Earn up to 3<br>on every level</span></div>
+  </div>
+  <button class="glass daily" id="dailyCard"><span class="dico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="9" r="3.5"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1"/><path d="M8 20h9a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.4A2.8 2.8 0 0 0 8 20z" fill="currentColor" stroke="none" opacity=".95"/></svg></span><span class="dtxt"><b>Puzzle of the day</b><span id="dailySub">A new board every day</span></span><span class="dgo" id="dailyGo">Play</span></button>
+  <div class="glass relax"><span>Relaxed mode<small>No timer, gentler weather. Full suns and coins, 1/3 of the rank points.</small></span><button class="switch" id="relaxSw" role="switch" aria-checked="false" aria-label="Relaxed mode, no timer"></button></div>
+  <div id="worlds" style="display:flex;flex-direction:column;gap:16px"></div>
+</main>
+
+<main class="screen" id="game" hidden>
+  <div class="hud">
+    <button class="glass ib mapbtn" id="pause" aria-label="Pause and open the menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><small>Map</small></button>
+    <div class="glass" style="flex:1"><span class="lbl" id="stageLbl">Morning · 1/5</span><span class="big" id="time">2:00</span></div>
+    <div class="glass" style="text-align:right"><span class="lbl" id="scoreLbl">Score 0</span><span class="big" id="found">0/7</span></div>
+    <button class="glass ib sndbtn" id="sndG" aria-label="Sound on or off"></button>
+  </div>
+  <div class="glass wx" id="wx">Calm skies</div>
+  <div class="board"><div class="grid" id="grid" tabindex="0" role="application" aria-label="Letter grid. Arrow keys move, Enter starts and finishes a word, Escape cancels."></div></div>
+  <div class="words" id="words"></div>
+  <div class="tools"><div class="coins" aria-label="Coins"><span class="coin"></span><span id="coins">0</span></div><button class="hintbtn" id="hintBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint <small>30</small></button></div>
+  <div class="hint" id="hint">Swipe across letters to find a word, in any direction it runs</div>
+</main>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="flash" id="flash"></div>
+<div class="toast" id="toast" role="status"></div>
+<div id="studio" class="studio" aria-hidden="true"><div class="st-mark"><svg viewBox="0 0 64 40" width="64" height="40"><g fill="none" stroke="#ffd84d" stroke-width="4" stroke-linecap="round"><path d="M4 13 H38 A7 7 0 1 0 31 6"/><path d="M10 21 H50"/><path d="M4 29 H34 A7 7 0 1 1 27 36"/></g></svg><b>3ParksStudio</b><span>presents</span></div></div>
+<div id="titleScr" class="titlescr" role="dialog" aria-label="Letter Weather" hidden>
+  <div class="ts-logo title"><h1 aria-label="Letter Weather"><span class="lw-mark" aria-hidden="true"><b class="lw-l">L</b><span class="lw-word">etter</span></span><span class="lw-word lw-w2" aria-hidden="true">Weather</span></h1></div>
+  <p class="ts-tag">Find the words before the storm does</p>
+  <div class="ts-btns"><button class="go" id="tsGo">Play</button><button class="go alt" id="tsMap">World map</button></div>
+  <p class="ts-tap" aria-hidden="true">Tap anywhere to play</p>
+</div>
+<div class="ov" id="ov" hidden role="dialog" aria-modal="true" aria-labelledby="ovT">
+  <div class="panel">
+    <button type="button" class="ovclose" id="ovClose" aria-label="Close" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2 id="ovT">Letter Weather</h2>
+    <div class="stars" id="stars" hidden></div>
+    <p id="ovP"></p>
+    <div id="ovX"></div>
+    <ul id="ovL" hidden>
+      <li><b>Swipe</b> across letters in a straight line, in any direction, to find the words in the list.</li>
+      <li><b>The weather gets in the way.</b> Swipe across anything covering a letter to wipe it off. A quick tip explains each new kind of weather the first time you meet it.</li>
+      <li><b>Gust words:</b> when the wind lines one up, its row glows gold. Swipe it for bonus points.</li>
+      <li><b>Suns:</b> find all the words for 3, most for 2, some for 1. One sun unlocks the next level.</li>
+      <li><b>Hints</b> cost 30 coins. You earn coins for new words, new suns and gust words.</li>
+      <li><b>Puzzle of the day:</b> the same board for everyone, every day. <b>Relaxed mode:</b> no timer.</li>
+    </ul>
+    <div class="setrow" id="ovSet" hidden><span>Colorblind-friendly colors<small>Safer colors and patterns for found words</small></span><button type="button" class="switch" id="cbSw" role="switch" aria-checked="false" aria-label="Colorblind-friendly colors"></button></div>
+    <p class="fine" id="ovFine" hidden><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="support.html" target="_blank" rel="noopener">Help &amp; support</a> · <button type="button" class="linkbtn" id="resetBtn">Reset progress</button></p>
+    <div class="btns"><button class="go" id="ovA">Play</button><button class="go alt" id="ovB">Map</button><button class="go alt" id="ovC">Replay</button></div>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/save.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/game.js"></script>
+<script>
+if ('serviceWorker' in navigator && window.isSecureContext) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
+</script>
+</body>
+</html>

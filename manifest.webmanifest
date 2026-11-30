@@ -1,0 +1,58 @@
+{
+  "name": "Letter Weather",
+  "short_name": "Letter Weather",
+  "description": "Find the words before the storm does. A word search across seven stormy worlds, with a new puzzle every day.",
+  "id": "./",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#140f1c",
+  "theme_color": "#140f1c",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "shots/shot-1.jpg",
+      "sizes": "540x960",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Find the words before the storm does"
+    },
+    {
+      "src": "shots/shot-2.jpg",
+      "sizes": "540x960",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Seven stormy worlds to explore"
+    },
+    {
+      "src": "shots/shot-3.jpg",
+      "sizes": "540x960",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Lightning scrambles the board"
+    }
+  ]
+}
