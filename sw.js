@@ -1,6 +1,6 @@
 // Cache only the game shell and bundled assets for this installation.
 const CACHE_PREFIX = 'letter-weather:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '105';
+const CACHE = CACHE_PREFIX + '106';
 const FILES = ['./', './index.html', './css/style.css', './js/data.js', './js/save.js', './js/audio.js', './js/scene.js', './js/game.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './fonts/dela-gothic-one.woff2', './fonts/zen-kaku-gothic-new-500.woff2', './fonts/zen-kaku-gothic-new-700.woff2', './fonts/zen-kaku-gothic-new-900.woff2', './privacy.html', './support.html'];
 const ASSETS = new Set(FILES.map(file => new URL(file, self.registration.scope).href));
 
