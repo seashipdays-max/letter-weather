@@ -14,7 +14,7 @@ const DAILY_EMOJI = {jungle: '🌴', park: '🌸', snow: '❄️', tornado: '�
 function dailyWorld(key) { return Math.floor(seeded('world:' + key)() * WORLDS.filter(w => !w.pack).length); }
 let timeLeft = 120, timeMax = 120, st = 0, nextEvent = 0, nextType = null, warnFor = 0, score = 0, combo = 0, lastFind = -99;
 let litter = new Set(), iceHits = new Map(), mirage = new Map();   // pack weather: litter on tiles, frozen tiles, fake letters
-let twistRing = null, rowShift = {}, colShift = {}, scr = null, swap = new Map(), smudged = new Set(), snowCover = new Set(), effects = [], gustPlans = [], bonusFound = [];
+let wordCells = null, twistRing = null, rowShift = {}, colShift = {}, scr = null, swap = new Map(), smudged = new Set(), snowCover = new Set(), effects = [], gustPlans = [], bonusFound = [];
 let cells = [];
 const grid = $('grid');
 function setupGrid(c, r) {
@@ -55,9 +55,61 @@ function dirsFor(L) {
   return d;
 }
 function fillBoard(g, placed) {
-  for (const row of g) for (let c = 0; c < row.length; c++) if (!row[c]) row[c] = FILL[rand() * FILL.length | 0];
+  const filler = [];
+  for (let r = 0; r < g.length; r++) for (let c = 0; c < g[r].length; c++) if (!g[r][c]) { g[r][c] = FILL[rand() * FILL.length | 0]; filler.push(r + ',' + c); }
+  // the level's own words (and gust words) may contain a blocked word read backwards; anything else must go
+  wordCells = Object.entries(placeAt).map(([w, [r0, c0, dr, dc]]) => new Set([...w].map((_, i) => (r0 + dr * i) + ',' + (c0 + dc * i))))
+    .concat(gustPlans.map(p => new Set((p.cells || []).map(c => p.r + ',' + c))));
+  const clean = cleanBoard(g, new Set(filler));
+  wordCells = null;
   base = g;
   words = placed.sort();
+  return clean;
+}
+// Random letters must never spell a blocked word in any direction, including after the wind slides a row or column.
+// Only filler letters are changed; the level's own words are clean already.
+function badSpots(g, filler) {
+  const R = g.length, Cn = g[0].length, lines = [];
+  for (let r = 0; r < R; r++) { const cells = []; for (let c = 0; c < Cn; c++) cells.push([r, c]); lines.push(cells.concat(cells)); }   // doubled: every slide of the row
+  for (let c = 0; c < Cn; c++) { const cells = []; for (let r = 0; r < R; r++) cells.push([r, c]); lines.push(cells.concat(cells)); }
+  for (const [dr, dc] of [[1, 1], [1, -1]]) for (let r0 = 0; r0 < R; r0++) for (let c0 = 0; c0 < Cn; c0++) {
+    if (r0 - dr >= 0 && c0 - dc >= 0 && c0 - dc < Cn) continue;       // start only at a diagonal's first cell
+    const cells = []; for (let r = r0, c = c0; r < R && c >= 0 && c < Cn; r += dr, c += dc) cells.push([r, c]);
+    if (cells.length > 2) lines.push(cells);
+  }
+  for (const cells of lines) for (const seq of [cells, cells.slice().reverse()]) {
+    const str = seq.map(([r, c]) => g[r][c]).join('');
+    for (const b of BLOCK) { let i = str.indexOf(b); while (i >= 0) {
+      const cells = seq.slice(i, i + b.length).map(([r, c]) => r + ',' + c);
+      if (!(wordCells && wordCells.some(s => cells.every(x => s.has(x))))) return cells.filter(x => filler.has(x));   // [] = made only of word letters: can't be fixed here
+      i = str.indexOf(b, i + 1);
+    } }
+  }
+  return null;
+}
+function shownGrid() { const out = []; for (let r = 0; r < ROWS; r++) { const row = []; for (let c = 0; c < COLS; c++) { const [sr, sc] = src(r, c); row.push(base[sr][sc]); } out.push(row); } return out; }
+function badCount(g) {   // every blocked word visible in any direction, counted
+  const all = new Set(); for (let r = 0; r < g.length; r++) for (let c = 0; c < g[0].length; c++) all.add(r + ',' + c);
+  let n = 0, gg = g.map(x => x.slice()), f = new Set(all);
+  for (let i = 0; i < 30; i++) { const hit = badSpots(gg, f); if (!hit || !hit.length) break; n++; hit.forEach(x => f.delete(x)); }
+  return n;
+}
+// monkeys, crabs and pigeons never leave a blocked word behind: a pair that would spell one isn't swapped
+function applySwaps(pairs) {
+  const before = badCount(shownGrid());
+  for (let i = pairs.length - 1; i >= 0; i--) {
+    const [r, c] = pairs[i]; swap.set(k(r, c), [r, c + 1]); swap.set(k(r, c + 1), [r, c]);
+    if (badCount(shownGrid()) > before) { swap.delete(k(r, c)); swap.delete(k(r, c + 1)); pairs.splice(i, 1); }
+  }
+}
+function cleanBoard(g, filler) {
+  for (let n = 0; n < 400; n++) {
+    const hit = badSpots(g, filler); if (!hit) return true;
+    if (!hit.length) return false;
+    const [r, c] = hit[rand() * hit.length | 0].split(',').map(Number);
+    g[r][c] = FILL[rand() * FILL.length | 0];
+  }
+  return false;
 }
 // Two words on one board must never sit inside each other (EAGLE/EAGLES, MOSS/MOSSY, OWL/HOWL): it reads like a trick.
 const nests = (a, b) => a.includes(b) || b.includes(a);
@@ -81,7 +133,7 @@ function build() {
       const r = rows[b], w = gusts[b], dir = rand() < .5 ? 1 : -1, Lw = w.length;
       const srcCols = dir > 0 ? [COLS - 1, ...Array.from({length: Lw - 1}, (_, i) => i)] : [...Array.from({length: Lw - 1}, (_, i) => COLS - Lw + 1 + i), 0];
       srcCols.forEach((c, i) => { g[r][c] = w[i]; });
-      gustPlans.push({r, dir, word: w, used: false});
+      gustPlans.push({r, dir, word: w, used: false, cells: srcCols.slice()});
     }
     const pool = W_.stages[si].words.slice().sort(() => rand() - .5), placed = [], dirs = dirsFor(L); placeAt = {};
     // a good mix of directions: words take turns being across, down and diagonal (diagonals are the hardest to fit,
@@ -106,21 +158,23 @@ function build() {
       }
     }
     if (placed.length >= want) {
-      fillBoard(g, placed);
+      if (!fillBoard(g, placed) && attempt < 59) continue;   // two words crossed into a blocked word: build again
       return;
     }
   }
   // A fresh board with independent horizontal paths always fits the shorter words.
   const placed = W_.stages[si].words.filter(w => w.length <= COLS).reduce((a, w) => (a.some(x => nests(x, w)) ? a : a.concat(w)), []).slice(0, Math.min(goal, ROWS));
-  const g = Array.from({length: ROWS}, () => Array(COLS).fill(null));
-  gustPlans = [];
-  placeAt = {};
-  placed.forEach((w, r) => {
-    const c0 = rand() * (COLS - w.length + 1) | 0;
-    placeAt[w] = [r, c0, 0, 1];
-    for (let i = 0; i < w.length; i++) g[r][c0 + i] = w[i];
-  });
-  fillBoard(g, placed);
+  for (let tryN = 0; tryN < 40; tryN++) {   // slide the words around until no blocked word shows up
+    const g = Array.from({length: ROWS}, () => Array(COLS).fill(null));
+    gustPlans = [];
+    placeAt = {};
+    placed.forEach((w, r) => {
+      const c0 = rand() * (COLS - w.length + 1) | 0;
+      placeAt[w] = [r, c0, 0, 1];
+      for (let i = 0; i < w.length; i++) g[r][c0 + i] = w[i];
+    });
+    if (fillBoard(g, placed.slice()) || tryN === 39) return;
+  }
 }
 function src(r, c) {
   let rr = r, cc = c;
@@ -382,8 +436,14 @@ function fire(type) {
   } else if (type === 'bolt') {
     const {r0, c0} = warnFor, pos = [];
     for (let r = r0; r < r0 + 3; r++) for (let c = c0; c < c0 + 3; c++) pos.push([r, c]);
-    const shuffled = pos.slice().sort(() => rand() - .5);
-    scr = {map: new Map(pos.map((p, i) => [k(p[0], p[1]), shuffled[i]]))};
+    const before = badCount(shownGrid());
+    for (let n = 0; n < 12; n++) {   // reshuffle if the scramble would spell a blocked word
+      const shuffled = pos.slice().sort(() => rand() - .5);
+      scr = {map: new Map(pos.map((p, i) => [k(p[0], p[1]), shuffled[i]]))};
+      if (badCount(shownGrid()) <= before) break;
+      scr = null;
+    }
+    if (!scr) scr = {map: new Map()};
     pos.forEach(([r, c]) => { const el = cellEl(r, c); el.classList.remove('warn', 'zap'); void el.offsetWidth; el.classList.add('zap'); });
     const fl = $('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
     effects.push({type, until: st + 5}); warnFor = 0; scene.strike(); audio.event('bolt');
@@ -399,7 +459,7 @@ function fire(type) {
       if (foundColor[sa[0]][sa[1]] || foundColor[sb[0]][sb[1]]) continue;
       used.add(a); used.add(b2); pairs.push([r, c]);
     }
-    pairs.forEach(([r, c]) => { swap.set(k(r, c), [r, c + 1]); swap.set(k(r, c + 1), [r, c]); });
+    applySwaps(pairs);
     const spots = markSwaps(pairs, 'paw', i => 330 + i * 220);   // each pair pops as its monkey lands
     effects.push({type, until: st + 7}); scene.monkey(spots); audio.event('monkey');
     toast(pairs.length > 1 ? 'Monkeys swapped ' + pairs.length + ' pairs!' : 'A monkey swapped 2 letters!');
@@ -429,7 +489,7 @@ function fire(type) {
       if (foundColor[sa[0]][sa[1]] || foundColor[sb[0]][sb[1]]) continue;
       used.add(a); used.add(b2); pairs.push([r, c]);
     }
-    pairs.forEach(([r, c]) => { swap.set(k(r, c), [r, c + 1]); swap.set(k(r, c + 1), [r, c]); });
+    applySwaps(pairs);
     const spots = markSwaps(pairs, 'claw', i => 600 + i * 250);   // each pair pops as its crab pinches
     scene.crab(grid.getBoundingClientRect(), spots); audio.event('crab');
     toast(pairs.length > 1 ? 'Crabs pinched ' + pairs.length + ' pairs!' : 'A crab pinched 2 letters!'); effects.push({type, until: st + 7});
@@ -455,7 +515,7 @@ function fire(type) {
     const r = rand() * ROWS | 0, pairs = [];
     for (let c = rand() * 2 | 0; c < COLS - 1 && pairs.length < 2 + (si >> 1); c += 2 + (rand() * 2 | 0)) { const sa = src(r, c), sb = src(r, c + 1); if (!foundColor[sa[0]][sa[1]] && !foundColor[sb[0]][sb[1]]) pairs.push([r, c]); }
     if (!pairs.length) return;
-    pairs.forEach(([r2, c]) => { swap.set(k(r2, c), [r2, c + 1]); swap.set(k(r2, c + 1), [r2, c]); });
+    applySwaps(pairs);
     markSwaps(pairs, 'feet', i => 200 + (pairs[i][1] / COLS) * 2400);   // pops as the pigeons hop past
     const rc = grid.getBoundingClientRect(); scene.pigeons(rc, rc.top + (r + .5) * rc.height / ROWS); audio.event('pigeons'); effects.push({type, until: st + 7});
   } else if (type === 'drift') {         // Sandstorm Mesa: sand fades tiles until a word through them clears it
@@ -465,7 +525,7 @@ function fire(type) {
     const len = COLS >= 8 ? 4 : 3, jig = () => (rand() * 3 | 0) - 1;
     [[Math.min(1, ROWS - 1), 0], [(ROWS >> 1) + jig(), (COLS - len) >> 1], [Math.max(0, ROWS - 2), COLS - len]].forEach(([r0, c0]) => {
       const r = Math.max(0, Math.min(ROWS - 1, r0));
-      for (let c = c0; c < c0 + len; c++) { if (foundColor[r][c]) continue; let fake; do fake = FILL[rand() * FILL.length | 0]; while (fake === base[r][c]); mirage.set(k(r, c), fake); }
+      for (let c = c0; c < c0 + len; c++) { if (foundColor[r][c]) continue; let fake; do fake = FILL[rand() * FILL.length | 0]; while (fake === base[r][c] || 'AEIOUYKXSF'.includes(fake)); mirage.set(k(r, c), fake); }   // consonant-only fakes can't spell a word
     });
     scene.haze(); audio.event('mirage'); effects.push({type, until: st + 5});
   } else if (type === 'devil') {         // Sandstorm Mesa: a little whirlwind spins a 2x2 block of letters
