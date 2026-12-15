@@ -382,16 +382,16 @@ const scene = (() => {
     g.fillStyle = '#c8382e'; g.fillRect(W * .3, SY - S * .3, S * .12, S * .28); g.beginPath(); g.arc(W * .3 + S * .06, SY - S * .3, S * .07, Math.PI, 0); g.fill();
     bgImg = c;
   }
-  function cityLive() {
+  function cityLive(dt) {
     const P = CPAL[tod], SY = H * .86;
     // streetlamp
     const lx = W * .12; b.fillStyle = '#2a2430'; b.fillRect(lx - 2, SY - S * 1.9, 4, S * 1.9); b.fillRect(lx - 2, SY - S * 1.9, S * .34, 4);
     if (P.stars || tod === 2) { const g = b.createRadialGradient(lx + S * .3, SY - S * 1.82, 0, lx + S * .3, SY - S * 1.82, S * 1.4); g.addColorStop(0, 'rgba(255,220,140,.55)'); g.addColorStop(1, 'rgba(255,220,140,0)'); b.fillStyle = g; b.fillRect(lx - S, SY - S * 3, S * 3, S * 3.4); }
     b.fillStyle = '#ffe9a0'; b.fillRect(lx + S * .26, SY - S * 1.86, S * .1, S * .08);
     if (P.neon) { b.fillStyle = 'rgba(255,90,160,' + (.55 + .35 * Math.sin(t * 5)) + ')'; b.font = 'bold ' + Math.round(S * .26) + 'px sans-serif'; b.fillText('DINER', W * .58, SY - S * .7); }
-    // a taxi drives past right after the scene opens, then every 5 to 12 seconds
+    // a taxi drives past right after the scene opens, then every 5 to 12 seconds; it takes about 6.5 s to cross
     if (taxi < 0 && --taxiWait <= 0) { taxi = 0; taxiWait = 300 + rand() * 420; }
-    if (taxi >= 0) { taxi += .016; const tx = -S * 1.2 + taxi / 3.2 * (W + S * 2.4), ty = SY + H * .055; b.fillStyle = '#f2c230'; b.fillRect(tx, ty - S * .28, S * 1.1, S * .26); b.fillRect(tx + S * .22, ty - S * .44, S * .6, S * .18); b.fillStyle = '#1a1a1a'; b.beginPath(); b.arc(tx + S * .26, ty, S * .1, 0, 7); b.arc(tx + S * .84, ty, S * .1, 0, 7); b.fill(); if (P.stars) { b.fillStyle = 'rgba(255,240,180,.8)'; b.fillRect(tx + S * 1.05, ty - S * .22, S * .08, S * .06); } if (taxi > 3.2) taxi = -1; }
+    if (taxi >= 0) { taxi += Math.min(dt || .016, .05); const tx = -S * 1.2 + taxi / 6.5 * (W + S * 2.4), ty = SY + H * .055; b.fillStyle = '#f2c230'; b.fillRect(tx, ty - S * .28, S * 1.1, S * .26); b.fillRect(tx + S * .22, ty - S * .44, S * .6, S * .18); b.fillStyle = '#1a1a1a'; b.beginPath(); b.arc(tx + S * .26, ty, S * .1, 0, 7); b.arc(tx + S * .84, ty, S * .1, 0, 7); b.fill(); if (P.stars) { b.fillStyle = 'rgba(255,240,180,.8)'; b.fillRect(tx + S * 1.05, ty - S * .22, S * .08, S * .06); } if (taxi > 6.5) taxi = -1; }
     // the bin fills up with every word that sweeps up litter
     const bx = W * .84, by = SY;
     b.fillStyle = '#2f7a55'; b.fillRect(bx - S * .2, by - S * .5, S * .4, S * .5); b.fillStyle = '#3c9268'; b.fillRect(bx - S * .24, by - S * .56, S * .48, S * .08);
@@ -610,7 +610,7 @@ const scene = (() => {
     } else if (world === 'beach') { beachLive();
     } else if (world === 'hurricane') { hurricaneLive();
     } else if (world === 'station') { stationLive();
-    } else if (world === 'city') { cityLive();
+    } else if (world === 'city') { cityLive(dt);
     } else if (world === 'desert') { desertLive();
     } else if (world === 'volcano') { volcanoLive();
     } else if (world === 'fjord') { fjordLive();
